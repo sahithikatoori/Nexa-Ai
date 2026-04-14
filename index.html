@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NexaAI — Smarter Assistant</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f0f13; color: #f0f0f0; height: 100vh; display: flex; flex-direction: column; }
+
+  .topbar { padding: 16px 24px; border-bottom: 1px solid #1e1e2e; display: flex; align-items: center; justify-content: space-between; }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-dot { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+  .logo-name { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+  .logo-sub { font-size: 11px; color: #6b6b80; margin-top: 1px; }
+  .clear-btn { font-size: 12px; color: #6b6b80; background: transparent; border: 1px solid #2a2a3e; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  .clear-btn:hover { border-color: #6366f1; color: #a5b4fc; }
+
+  .capability-bar { display: flex; gap: 8px; padding: 10px 24px; background: #0d0d11; border-bottom: 1px solid #1a1a2a; overflow-x: auto; }
+  .cap { font-size: 11px; padding: 4px 10px; border-radius: 12px; border: 1px solid #2a2a3e; color: #8888a0; white-space: nowrap; }
+  .cap.active { border-color: #6366f1; color: #a5b4fc; background: #1a1a2e; }
+
+  .messages { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .bubble { max-width: 75%; padding: 12px 16px; border-radius: 16px; font-size: 14px; line-height: 1.6; }
+  .bubble.user { background: #6366f1; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+  .bubble.bot { background: #1a1a2a; color: #e8e8f0; align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid #2a2a3e; }
+  .bubble.bot .action-tag { font-size: 10px; color: #6366f1; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; font-weight: 600; }
+  .bubble.thinking { background: #13131f; border: 1px dashed #2a2a3e; color: #5555  70; font-style: italic; }
+
+  .welcome { text-align: center; margin: auto; padding: 40px 20px; }
+  .welcome h2 { font-size: 22px; font-weight: 500; margin-bottom: 8px; }
+  .welcome p { font-size: 14px; color: #6b6b80; margin-bottom: 24px; }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .suggestion { font-size: 13px; padding: 8px 14px; background: #1a1a2a; border: 1px solid #2a2a3e; border-radius: 20px; cursor: pointer; color: #a0a0c0; }
+  .suggestion:hover { border-color: #6366f1; color: #c7d2fe; }
+
+  .input-area { padding: 16px 24px; border-top: 1px solid #1e1e2e; display: flex; gap: 10px; align-items: flex-end; }
+  .input-wrap { flex: 1; background: #1a1a2a; border: 1px solid #2a2a3e; border-radius: 12px; display: flex; align-items: center; padding: 0 12px; }
+  .input-wrap:focus-within { border-color: #6366f1; }
+  #user-input { flex: 1; background: transparent; border: none; outline: none; color: #f0f0f0; font-size: 14px; padding: 12px 0; resize: none; max-height: 120px; font-family: inherit; }
+  #user-input::placeholder { color: #4a4a60; }
+
+  .send-btn, .voice-btn { width: 44px; height: 44px; border-radius: 10px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; transition: all 0.15s; }
+  .send-btn { background: #6366f1; color: white; }
+  .send-btn:hover { background: #4f52d0; }
+  .voice-btn { background: #1a1a2a; border: 1px solid #2a2a3e; color: #8888a0; }
+  .voice-btn:hover { border-color: #6366f1; color: #a5b4fc; }
+  .voice-btn.listening { background: #2d1f4e; border-color: #8b5cf6; color: #c4b5fd; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.6; } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <div>
+      <div class="logo-name">NexaAI</div>
+      <div class="logo-sub">Extension to Alexa,Sahithi's Assistant</div>
+    </div>
+  </div>
+  <button class="clear-btn" onclick="clearChat()">Clear chat</button>
+</div>
+
+<div class="capability-bar">
+  <div class="cap active" id="cap-chat">💬 Chat</div>
+  <div class="cap" id="cap-voice">🎙️ Voice</div>
+  <div class="cap" id="cap-compare">⚖️ Compare</div>
+  <div class="cap" id="cap-search">🔍 Search</div>
+  <div class="cap" id="cap-auto">🏠 Automate</div>
+</div>
+
+<div class="messages" id="messages">
+  <div class="welcome" id="welcome">
+    <h2>Hey, I'm NexaAI 👋</h2>
+    <p>Ask me anything. I actually understand you — unlike Alexa.</p>
+    <div class="suggestions">
+      <div class="suggestion" onclick="sendSuggestion(this)">Compare iPhone 16 vs Samsung S25</div>
+      <div class="suggestion" onclick="sendSuggestion(this)">What's the best budget laptop in 2026?</div>
+      <div class="suggestion" onclick="sendSuggestion(this)">Turn on the living room lights</div>
+      <div class="suggestion" onclick="sendSuggestion(this)">Explain quantum computing simply</div>
+      <div class="suggestion" onclick="sendSuggestion(this)">What happened in tech news today?</div>
+    </div>
+  </div>
+</div>
+
+<div class="input-area">
+  <button class="voice-btn" id="voice-btn" onclick="toggleVoice()" title="Click to speak">🎙️</button>
+  <div class="input-wrap">
+    <textarea id="user-input" rows="1" placeholder="Ask anything..." onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+  </div>
+  <button class="send-btn" onclick="sendMessage()">➤</button>
+</div>
+
+<script>
+const API = "http://localhost:8000";
+let isListening = false;
+let recognition = null;
+
+// setup speech recognition
+if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.lang = 'en-US';
+  recognition.onresult = (e) => {
+    const transcript = e.results[0][0].transcript;
+    document.getElementById('user-input').value = transcript;
+    stopListening();
+    sendMessage();
+  };
+  recognition.onerror = () => stopListening();
+  recognition.onend = () => stopListening();
+}
+
+function toggleVoice() {
+  if (isListening) { stopListening(); return; }
+  if (!recognition) { addBubble("bot", "Sorry, your browser doesn't support voice input.", "none"); return; }
+  isListening = true;
+  document.getElementById('voice-btn').classList.add('listening');
+  document.getElementById('voice-btn').textContent = '🔴';
+  updateCap('voice');
+  recognition.start();
+}
+
+function stopListening() {
+  isListening = false;
+  const btn = document.getElementById('voice-btn');
+  btn.classList.remove('listening');
+  btn.textContent = '🎙️';
+  updateCap('chat');
+  if (recognition) try { recognition.stop(); } catch(e) {}
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+async function sendMessage() {
+  const input = document.getElementById('user-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+  input.style.height = 'auto';
+  hideWelcome();
+  addBubble('user', msg, 'none');
+  const thinking = addBubble('bot', 'Thinking...', 'none', true);
+
+  try {
+    const res = await fetch(`${API}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg })
+    });
+    const data = await res.json();
+    thinking.remove();
+    addBubble('bot', data.reply, data.action);
+    updateCap(data.action);
+    speak(data.reply);
+  } catch(e) {
+    thinking.remove();
+    addBubble('bot', '⚠️ Cannot connect to backend. Make sure the server is running on port 8000.', 'none');
+  }
+}
+
+function sendSuggestion(el) {
+  document.getElementById('user-input').value = el.textContent;
+  sendMessage();
+}
+
+function addBubble(role, text, action, isThinking = false) {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = `bubble ${role}${isThinking ? ' thinking' : ''}`;
+  if (role === 'bot' && action && action !== 'none' && action !== 'chat') {
+    const tag = document.createElement('div');
+    tag.className = 'action-tag';
+    const labels = { compare: '⚖️ Product comparison', search: '🔍 Web search', automate: '🏠 Home automation' };
+    tag.textContent = labels[action] || action;
+    div.appendChild(tag);
+  }
+  const content = document.createElement('div');
+  content.textContent = text;
+  div.appendChild(content);
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+function speak(text) {
+  if ('speechSynthesis' in window) {
+    const clean = text.replace(/[*#_]/g, '');
+    const utt = new SpeechSynthesisUtterance(clean);
+    utt.rate = 1.05;
+    utt.pitch = 1;
+    window.speechSynthesis.speak(utt);
+  }
+}
+
+function hideWelcome() {
+  const w = document.getElementById('welcome');
+  if (w) w.remove();
+}
+
+async function clearChat() {
+  try { await fetch(`${API}/clear`, { method: 'POST' }); } catch(e) {}
+  document.getElementById('messages').innerHTML = '';
+}
+
+function updateCap(action) {
+  document.querySelectorAll('.cap').forEach(c => c.classList.remove('active'));
+  const map = { chat: 'cap-chat', voice: 'cap-voice', compare: 'cap-compare', search: 'cap-search', automate: 'cap-auto' };
+  const el = document.getElementById(map[action] || 'cap-chat');
+  if (el) el.classList.add('active');
+}
+</script>
+</body>
+</html>
